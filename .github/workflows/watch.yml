@@ -1,0 +1,41 @@
+name: Watch Google Careers
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"   # every 30 minutes (UTC); GitHub may delay scheduled runs
+  workflow_dispatch:          # allows a manual run from the Actions tab
+
+permissions:
+  contents: write             # needed to commit the state files back
+
+concurrency:
+  group: watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Check jobs
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          JOB_SEARCH_URL: ${{ vars.JOB_SEARCH_URL }}
+        run: python job.py
+
+      - name: Save state
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add google_jobs_state.json job_history.csv
+          git diff --cached --quiet || git commit -m "Update job state"
+          git push
